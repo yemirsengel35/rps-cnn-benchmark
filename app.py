@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 import streamlit as st
-from ai_edge_litert.interpreter import Interpreter
+from ai_edge_litert.interpreter import Interpreter, OpResolverType
 
 st.set_page_config(
     page_title="Lab 3 — Pretrained CNN Transfer Learning Benchmark",
@@ -29,16 +29,17 @@ def preprocess_np(img_pil, model_name):
     img_resized = img_pil.convert("RGB").resize((IMG_SIZE, IMG_SIZE))
     x = np.expand_dims(np.array(img_resized, dtype=np.float32), axis=0)
     if model_name in ("VGG16", "ResNet50"):
-        x = x[..., ::-1]  # RGB -> BGR (Caffe mode)
+        x = x[..., ::-1].copy()  # RGB -> BGR (contiguous)
         x[..., 0] -= 103.939
         x[..., 1] -= 116.779
         x[..., 2] -= 123.68
-        return x
     elif model_name == "MobileNetV2":
-        return (x / 127.5) - 1.0
+        x = (x / 127.5) - 1.0
     elif model_name == "EfficientNetB0":
-        return x
-    raise ValueError(f"Unknown model: {model_name}")
+        pass
+    else:
+        raise ValueError(f"Unknown model: {model_name}")
+    return np.ascontiguousarray(x, dtype=np.float32)
 
 def resolve_model_path(model_name):
     single_file = MODELS_DIR / f"{model_name}.tflite"
@@ -58,7 +59,10 @@ def resolve_model_path(model_name):
 @st.cache_resource(show_spinner=False)
 def get_interpreter(model_name):
     model_path = resolve_model_path(model_name)
-    interp = Interpreter(model_path=str(model_path))
+    interp = Interpreter(
+        model_path=str(model_path),
+        experimental_op_resolver_type=OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES,
+    )
     inp_det = interp.get_input_details()[0]
     if list(inp_det["shape"]) != [1, IMG_SIZE, IMG_SIZE, 3]:
         interp.resize_tensor_input(inp_det["index"], [1, IMG_SIZE, IMG_SIZE, 3])
@@ -75,7 +79,7 @@ def run_inference(img_pil, model_name):
         t0 = time.perf_counter()
         interp.set_tensor(inp_idx, x)
         interp.invoke()
-        probs = interp.get_tensor(out_idx)[0].copy()
+        probs = np.array(interp.get_tensor(out_idx)[0], dtype=np.float32).copy()
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
     return probs, elapsed_ms
@@ -151,6 +155,18 @@ with tab_demo:
             with st.spinner("Running LiteRT inference..."):
                 for m_name in targets:
                     probs, ms = run_inference(selected_img, m_name)
+                    if not np.isfinite(probs).all():
+                        rows.append({
+                            "Architecture": m_name,
+                            "Predicted Class": "NaN ERROR",
+                            "Confidence (%)": None,
+                            "Rock (%)": None,
+                            "Paper (%)": None,
+                            "Scissors (%)": None,
+                            "CPU Latency (ms)": round(ms, 1),
+                        })
+                        continue
+
                     pred_idx = int(np.argmax(probs))
                     if primary_probs is None:
                         primary_probs = probs
@@ -164,18 +180,20 @@ with tab_demo:
                         "CPU Latency (ms)": round(ms, 1),
                     })
 
-            top_idx = int(np.argmax(primary_probs))
-            st.success(
-                f"**{primary_name}** predicted **{CLASS_NAMES[top_idx].upper()}** "
-                f"with **{primary_probs[top_idx] * 100:.2f}%** confidence."
-            )
-
-            st.subheader(f"Class Probabilities ({primary_name})")
-            prob_df = pd.DataFrame({
-                "Class": [c.title() for c in CLASS_NAMES],
-                "Probability": [float(p) for p in primary_probs],
-            }).set_index("Class")
-            st.bar_chart(prob_df)
+            if primary_probs is None:
+                st.error("Model output returned NaN even without XNNPACK — models need float32 re-export.")
+            else:
+                top_idx = int(np.argmax(primary_probs))
+                st.success(
+                    f"**{primary_name}** predicted **{CLASS_NAMES[top_idx].upper()}** "
+                    f"with **{primary_probs[top_idx] * 100:.2f}%** confidence."
+                )
+                st.subheader(f"Class Probabilities ({primary_name})")
+                prob_df = pd.DataFrame({
+                    "Class": [c.title() for c in CLASS_NAMES],
+                    "Probability": [float(p) for p in primary_probs],
+                }).set_index("Class")
+                st.bar_chart(prob_df)
 
             st.subheader("Side-by-Side Prediction Details")
             st.dataframe(pd.DataFrame(rows), hide_index=True)
