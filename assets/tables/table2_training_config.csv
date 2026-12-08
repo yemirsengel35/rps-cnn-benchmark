@@ -1,0 +1,5 @@
+Model,Input Size,Batch Size,Optimizer,FE LR,FT LR,FE Epochs Run,FT Epochs Run,Unfrozen Layers (no BN),Total Params,FE Trainable Params,FT Trainable Params,FE Best Val Acc,FT Best Val Acc,Selected Stage,FE Time (s),FT Time (s),Total Train Time (s)
+VGG16,224x224x3,32,Adam,0.0001,1e-05,15,8,4,14716227,1539,7080963,0.8829,1.0,Fine-Tuning,547.32,273.38,820.7
+ResNet50,224x224x3,32,Adam,0.0001,1e-05,15,8,21,23593859,6147,14434819,0.9921,1.0,Fine-Tuning,486.84,237.6,724.44
+MobileNetV2,224x224x3,32,Adam,0.0001,1e-05,15,8,19,2261827,3843,1514563,0.9821,1.0,Fine-Tuning,351.89,186.58,538.47
+EfficientNetB0,224x224x3,32,Adam,0.0001,1e-05,15,8,23,4053414,3843,1487203,0.9425,0.9901,Fine-Tuning,422.49,223.46,645.96

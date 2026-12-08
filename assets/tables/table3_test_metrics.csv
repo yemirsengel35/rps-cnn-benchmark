@@ -1,0 +1,5 @@
+Model,Accuracy,Macro Precision,Macro Recall,Macro F1,Macro ROC-AUC (OvR)
+VGG16,0.9409,0.9465,0.9409,0.9395,0.9998
+ResNet50,0.9677,0.9706,0.9677,0.9677,0.9976
+MobileNetV2,0.8978,0.9218,0.8978,0.8954,1.0
+EfficientNetB0,0.8629,0.894,0.8629,0.854,0.9994

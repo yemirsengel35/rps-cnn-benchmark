@@ -1,0 +1,5 @@
+Model,Total Params,FE Trainable Params,FT Trainable Params,Model Size (MB),FE Train Time (s),FT Train Time (s),Total Train Time (s),Inference (ms/image),Throughput (img/s)
+VGG16,14716227,1539,7080963,110.25,547.32,273.38,820.7,7.513,133.1
+ResNet50,23593859,6147,14434819,200.78,486.84,237.6,724.44,6.587,151.8
+MobileNetV2,2261827,3843,1514563,20.76,351.89,186.58,538.47,4.696,212.9
+EfficientNetB0,4053414,3843,1487203,27.63,422.49,223.46,645.96,5.992,166.9
